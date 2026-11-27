@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * AULA QUEST · DATA MODULE: 2.º ESO — MATEMÁTICAS
+ * CERODUDAS · DATA MODULE: 2.º ESO — MATEMÁTICAS
  * ============================================================================
  * Contenido completo extraído de los PDFs oficiales LOMLOE de 2.º ESO:
  *  - Apuntes de Matemáticas — 2.º ESO (4 temas completos en studyNotes)

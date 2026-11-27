@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * AULA QUEST · DATA MODULE: 2.º ESO — LENGUA CASTELLANA Y LITERATURA (NGLE)
+ * CERODUDAS · DATA MODULE: 2.º ESO — LENGUA CASTELLANA Y LITERATURA (NGLE)
  * ============================================================================
  * Contenido completo extraído de los PDFs oficiales LOMLOE y NGLE de 2.º ESO:
  *  - Apuntes de Lengua Castellana y Literatura — 2.º ESO (4 temas completos en studyNotes)

@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * AULA QUEST · DATA MODULE: 1.º ESO — INGLÉS (FIRST FOREIGN LANGUAGE)
+ * CERODUDAS · DATA MODULE: 1.º ESO — INGLÉS (FIRST FOREIGN LANGUAGE)
  * ============================================================================
  * Contenido completo extraído de los PDFs oficiales LOMLOE de 1.º ESO:
  *  - Apuntes de Inglés (First Foreign Language) — 1.º ESO (4 bloques completos en studyNotes)

@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * AULA QUEST · MOTOR COMÚN DE LOS 16 MINIJUEGOS (js/engine.js)
+ * CERODUDAS · MOTOR COMÚN DE LOS 16 MINIJUEGOS (js/engine.js)
  * ============================================================================
  * Motor unificado y adaptable para 1.º ESO y 2.º ESO en Inglés y Lengua
  * Castellana. Gestiona:

@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * AULA QUEST · DATA MODULE: 1.º ESO — LENGUA CASTELLANA Y LITERATURA
+ * CERODUDAS · DATA MODULE: 1.º ESO — LENGUA CASTELLANA Y LITERATURA
  * ============================================================================
  * Contenido completo extraído de los PDFs oficiales LOMLOE de 1.º ESO:
  *  - Apuntes de Lengua Castellana y Literatura — 1.º ESO (4 temas completos en studyNotes)

@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * AULA QUEST · CONTROLADOR SPA (js/app.js)
+ * CERODUDAS · CONTROLADOR SPA (js/app.js)
  * ============================================================================
  * Coordina:
  *  - Selector dinámico de Curso (1.º ESO / 2.º ESO) y Asignatura (Inglés / Lengua).
@@ -14,8 +14,10 @@
   "use strict";
 
   const Engine = window.AulaEngine;
-  const STORAGE_KEY = "aula_quest_state_v1";
-  const SEEN_STORAGE_KEY = "aula_quest_seen_v1";
+  const STORAGE_KEY = "cerodudas_state_v1";
+  const SEEN_STORAGE_KEY = "cerodudas_seen_v1";
+  const LEGACY_STORAGE_KEY = "aula_quest_state_v1";
+  const LEGACY_SEEN_STORAGE_KEY = "aula_quest_seen_v1";
 
   const appState = {
     activeCourse: "2-eso",     // "1-eso" | "2-eso"
@@ -67,7 +69,7 @@
 
   function loadProgress() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed.activeCourse === "1-eso" || parsed.activeCourse === "2-eso") appState.activeCourse = parsed.activeCourse;
@@ -83,7 +85,7 @@
         appState.vocabRoundsWon = Number(parsed.vocabRoundsWon) || 0;
         if (typeof parsed.soundEnabled === "boolean") appState.soundEnabled = parsed.soundEnabled;
       }
-      const seenRaw = localStorage.getItem(SEEN_STORAGE_KEY);
+      const seenRaw = localStorage.getItem(SEEN_STORAGE_KEY) || localStorage.getItem(LEGACY_SEEN_STORAGE_KEY);
       if (seenRaw) {
         const arr = JSON.parse(seenRaw);
         if (Array.isArray(arr)) appState.seenHashes = new Set(arr);
