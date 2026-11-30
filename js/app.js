@@ -1525,8 +1525,8 @@
     const bodyEl = root.querySelector("#irregBody");
 
     const speakVerbTriple = (v) => {
-      const spokenPast = v.past === "was / were" ? "was, were" : v.past;
-      Engine.speakText(`${v.inf}, ${spokenPast}, ${v.part}`, "en-GB", 0.9);
+      const cleanForm = (s) => (s === "was / were" ? "was, were" : String(s || "").split("/")[0].trim());
+      Engine.speakText(`${v.inf}, ${cleanForm(v.past)}, ${cleanForm(v.part)}`, "en-GB", 0.9);
     };
 
     const renderTableView = () => {

@@ -3262,20 +3262,24 @@
   ];
 
   function getIrregularVerbsList() {
-    return IRREGULAR_VERBS_BANK.slice();
+    const source = (Array.isArray(window.AULA_IRREGULAR_VERBS) && window.AULA_IRREGULAR_VERBS.length)
+      ? window.AULA_IRREGULAR_VERBS
+      : IRREGULAR_VERBS_BANK;
+    return source.slice();
   }
 
   function buildIrregularVerbDrill(course, hiddenCount, patternFilter) {
+    const bank = getIrregularVerbsList();
     const count = Math.min(3, Math.max(1, Number(hiddenCount) || 1));
-    let pool = IRREGULAR_VERBS_BANK;
+    let pool = bank;
     if (patternFilter && patternFilter !== "all") {
       if (patternFilter === "1-eso") {
-        pool = IRREGULAR_VERBS_BANK.filter((v) => v.level === "1-eso");
+        pool = bank.filter((v) => v.level === "1-eso");
       } else {
-        pool = IRREGULAR_VERBS_BANK.filter((v) => v.pattern === patternFilter);
+        pool = bank.filter((v) => v.pattern === patternFilter);
       }
     }
-    if (!pool.length) pool = IRREGULAR_VERBS_BANK;
+    if (!pool.length) pool = bank;
     const verb = pickRandom(pool);
 
     // Columnas: 0 = Infinitive, 1 = Past Simple (2.ª), 2 = Past Participle (3.ª), 3 = Traducción (ES)
@@ -3295,16 +3299,26 @@
       const key = colKeys[colIdx];
       const correctVal = verb[key];
       const others = shuffleArray(
-        IRREGULAR_VERBS_BANK.map((v) => v[key]).filter((val) => val !== correctVal)
+        bank.map((v) => v[key]).filter((val) => val !== correctVal)
       ).slice(0, 3);
       optionsByCol[colIdx] = shuffleArray([correctVal].concat(others));
     });
 
+    const splitVariants = (str) => {
+      const parts = String(str || "").split("/").map((s) => s.trim()).filter(Boolean);
+      const out = parts.concat([str]);
+      if (parts.length > 1) {
+        out.push(parts.join("/"));
+        out.push(parts.join(" "));
+      }
+      return out;
+    };
+
     const acceptsByCol = {
       0: [verb.inf, `to ${verb.inf}`],
-      1: verb.past === "was / were" ? ["was / were", "was/were", "was", "were", "was were"] : [verb.past],
-      2: [verb.part],
-      3: verb.es.split("/").map((s) => s.trim()).concat([verb.es])
+      1: splitVariants(verb.past),
+      2: splitVariants(verb.part),
+      3: splitVariants(verb.es)
     };
 
     return {
