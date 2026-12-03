@@ -1987,18 +1987,53 @@
       });
     };
 
+    const buildHintToggleHtml = (hintHtml) => {
+      if (!hintHtml) return "";
+      return `
+        <div class="hint-toggle-wrap">
+          <button type="button" class="hint-toggle-btn" aria-expanded="false">💡 Ver pista</button>
+          <div class="hint-reveal-box" hidden>${hintHtml}</div>
+        </div>
+      `;
+    };
+
+    const wireHintToggles = (root) => {
+      root.querySelectorAll(".hint-toggle-wrap").forEach((wrap) => {
+        const toggleBtn = wrap.querySelector(".hint-toggle-btn");
+        const box = wrap.querySelector(".hint-reveal-box");
+        if (!toggleBtn || !box) return;
+        toggleBtn.addEventListener("click", () => {
+          const isHidden = box.hasAttribute("hidden");
+          if (isHidden) {
+            box.removeAttribute("hidden");
+            toggleBtn.setAttribute("aria-expanded", "true");
+            toggleBtn.textContent = "🙈 Ocultar pista";
+          } else {
+            box.setAttribute("hidden", "");
+            toggleBtn.setAttribute("aria-expanded", "false");
+            toggleBtn.textContent = "💡 Ver pista";
+          }
+        });
+      });
+    };
+
     /* --- 1. GAP-FILL --- */
     if (ch.mechanicId === "gap-fill") {
       const sentenceHtml = escapeHtml(ch.sentence).replace(/___/g, '<span class="gap-blank">_____</span>');
+      const gapHintParts = [];
+      if (ch.keyword) gapHintParts.push(`<span>💡 <strong>Pista:</strong> ${escapeHtml(ch.keyword)}</span>`);
+      if (ch.base) gapHintParts.push(`<span>🔑 <strong>Clave:</strong> <strong>${escapeHtml(ch.base)}</strong></span>`);
+      const gapHintHtml = buildHintToggleHtml(gapHintParts.join(" · "));
       container.innerHTML = `
         <div class="quiz-prompt-label">✍️ Completa el hueco escribiendo la respuesta exacta</div>
         <div class="quiz-sentence">${sentenceHtml}</div>
-        <div class="quiz-keyword">💡 Pista: ${escapeHtml(ch.keyword)} · Clave: <strong>${escapeHtml(ch.base)}</strong></div>
+        ${gapHintHtml}
         <div class="gap-input-row">
           <input type="text" class="text-input" id="engGapInput" placeholder="Escribe tu respuesta aquí..." autocomplete="off" spellcheck="false" />
           <button type="button" class="btn-3d btn-purple" id="engGapCheck">Comprobar</button>
         </div>
       `;
+      wireHintToggles(container);
       const input = container.querySelector("#engGapInput");
       const btn = container.querySelector("#engGapCheck");
       setTimeout(() => input.focus(), 40);
@@ -2031,12 +2066,16 @@
     if (ch.mechanicId === "multiple-choice") {
       const letters = ["A", "B", "C", "D"];
       const sentenceHtml = escapeHtml(ch.sentence).replace(/___/g, '<span class="gap-blank">_____</span>');
+      const mcHintHtml = ch.keyword
+        ? buildHintToggleHtml(`🔑 <strong>Pista:</strong> ${escapeHtml(ch.keyword)}`)
+        : "";
       container.innerHTML = `
         <div class="quiz-prompt-label">🎯 Selecciona la opción correcta</div>
         <div class="quiz-sentence">${sentenceHtml}</div>
-        <div class="quiz-keyword">🔑 Clave: ${escapeHtml(ch.keyword)}</div>
+        ${mcHintHtml}
         <div class="options-grid" id="engMcGrid"></div>
       `;
+      wireHintToggles(container);
       const grid = container.querySelector("#engMcGrid");
       let locked = false;
       ch.options.forEach((opt, idx) => {
@@ -2464,7 +2503,7 @@
     /* --- 9. COMP & SUP BUILDER / TALLER DE FORMAS --- */
     if (ch.mechanicId === "comp-sup-builder") {
       const hintHtml = ch.sentenceHint
-        ? `<div class="quiz-sentence" style="font-size:1.08rem; margin-top:10px;">${escapeHtml(ch.sentenceHint).replace(/___/g, '<span class="gap-blank">_____</span>')}</div>`
+        ? buildHintToggleHtml(`💡 <strong>Contexto de ayuda:</strong> ${escapeHtml(ch.sentenceHint).replace(/___/g, '<span class="gap-blank">_____</span>')}`)
         : "";
       container.innerHTML = `
         <div class="quiz-prompt-label">📏 ${escapeHtml(ch.targetType)}</div>
@@ -2478,6 +2517,7 @@
           <button type="button" class="btn-3d btn-purple" id="engCsbCheck">Comprobar</button>
         </div>
       `;
+      wireHintToggles(container);
       const input = container.querySelector("#engCsbInput");
       const btn = container.querySelector("#engCsbCheck");
       setTimeout(() => input.focus(), 40);

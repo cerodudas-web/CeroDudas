@@ -18,14 +18,16 @@
   const SEEN_STORAGE_KEY = "cerodudas_seen_v1";
   const LEGACY_STORAGE_KEY = "aula_quest_state_v1";
   const LEGACY_SEEN_STORAGE_KEY = "aula_quest_seen_v1";
+  const VALID_COURSES = ["1-eso", "2-eso", "3-eso", "4-eso", "1-bach"];
 
   const appState = {
-    activeCourse: "2-eso",     // "1-eso" | "2-eso"
-    activeSubject: "ingles",   // "ingles" | "lengua"
+    activeCourse: "2-eso",     // "1-eso" | "2-eso" | "3-eso" | "4-eso" | "1-bach"
+    activeSubject: "ingles",   // "ingles" | "lengua" | "matematicas"
     totalPoints: 0,
     streak: 0,
     bestStreak: 0,
     completedTopicsByKey: {},  // { "2-eso-ingles": ["present-simple-continuous", ...] }
+    completedExamItems: {},    // { "3eso-mat-b1-0": true, ... }
     vocabRoundsWon: 0,
     soundEnabled: true,
     seenHashes: new Set(),
@@ -33,6 +35,10 @@
     selectedGrammarMech: "mix",
     selectedVocabMech: "memory-cards",
     lastOpenedTopicId: null,
+    examActiveBlock: "all",
+    examSearchQuery: "",
+    examOnlyPending: false,
+    examShowAllSols: false,
 
     // Sesión activa en Stage
     sessionMode: "grammar",    // "grammar" | "vocab" | "infinite"
@@ -72,7 +78,7 @@
       const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed.activeCourse === "1-eso" || parsed.activeCourse === "2-eso") appState.activeCourse = parsed.activeCourse;
+        if (VALID_COURSES.includes(parsed.activeCourse)) appState.activeCourse = parsed.activeCourse;
         if (parsed.activeSubject === "ingles" || parsed.activeSubject === "lengua" || parsed.activeSubject === "matematicas") {
           appState.activeSubject = parsed.activeSubject;
         }
@@ -81,6 +87,9 @@
         appState.bestStreak = Number(parsed.bestStreak) || 0;
         appState.completedTopicsByKey = (parsed.completedTopicsByKey && typeof parsed.completedTopicsByKey === "object")
           ? parsed.completedTopicsByKey
+          : {};
+        appState.completedExamItems = (parsed.completedExamItems && typeof parsed.completedExamItems === "object")
+          ? parsed.completedExamItems
           : {};
         appState.vocabRoundsWon = Number(parsed.vocabRoundsWon) || 0;
         if (typeof parsed.soundEnabled === "boolean") appState.soundEnabled = parsed.soundEnabled;
@@ -104,6 +113,7 @@
         streak: appState.streak,
         bestStreak: appState.bestStreak,
         completedTopicsByKey: appState.completedTopicsByKey,
+        completedExamItems: appState.completedExamItems,
         vocabRoundsWon: appState.vocabRoundsWon,
         soundEnabled: appState.soundEnabled
       }));
@@ -280,6 +290,35 @@
       specBtn.textContent = "🔥 Entrenar Verbos Irregulares →";
     }
 
+    // Tarjeta de Modelo de Examen y Batería Oficial (3.º ESO, 4.º ESO y 1.º Bachillerato)
+    const examCard = document.getElementById("homeExamBatteryCard");
+    if (examCard) {
+      const blocks = Array.isArray(ds.examBlocks) ? ds.examBlocks : [];
+      if (blocks.length > 0) {
+        const totalEx = blocks.reduce((acc, b) => acc + (b.items ? b.items.length : 0), 0);
+        let doneEx = 0;
+        blocks.forEach((b) => {
+          (b.items || []).forEach((_, idx) => {
+            if (appState.completedExamItems[`${b.id}-${idx}`]) doneEx++;
+          });
+        });
+        examCard.style.display = "flex";
+        document.getElementById("homeExamBatteryTitle").textContent =
+          `Modelo de Examen y Batería Oficial (${totalEx} ejercicios)`;
+        document.getElementById("homeExamBatteryBadge").textContent =
+          `${doneEx}/${totalEx} hechos · LOMLOE Andalucía`;
+        document.getElementById("homeExamBatterySub").textContent =
+          `${blocks.length} bloques de 10 actividades de ${meta.subjectLabel} (${meta.courseLabel}) con autocorrección, soluciones paso a paso, XP y vista impresión.`;
+        document.getElementById("homeExamBatteryTags").innerHTML = blocks
+          .slice(0, 5)
+          .map((b) => `<span class="tag">${Engine.escapeHtml(b.title.replace(/^Bloque \d+\.\s*|^Block \d+\.\s*/i, "").slice(0, 26))}</span>`)
+          .join("");
+        document.getElementById("btnGoExamBattery").textContent = `📝 Abrir Batería (${totalEx} ej.) →`;
+      } else {
+        examCard.style.display = "none";
+      }
+    }
+
     document.getElementById("homeInfiniteTitle").textContent = labels.infiniteName;
     document.getElementById("homeInfiniteSub").textContent = labels.infiniteSub;
 
@@ -360,9 +399,32 @@
         <div style="font-size:0.78rem; text-transform:uppercase; letter-spacing:0.05em; color:var(--blue-dark); font-weight:900; margin-bottom:4px;">
           📌 Resumen de teoría · ${Engine.escapeHtml(dataset.meta.courseLabel)} ${Engine.escapeHtml(dataset.meta.subjectLabel)}
         </div>
+        ${dataset.meta.normativa ? `<div class="notes-normativa-tag">${Engine.escapeHtml(dataset.meta.normativa)}</div>` : ""}
         <div>${notes.summary}</div>
       </div>
     `;
+
+    const sectionsHtml = (notes.sections || []).map((sec) => {
+      const pHtml = (sec.paragraphs || []).map((p) => `<p class="notes-para">${Engine.escapeHtml(p)}</p>`).join("");
+      const bHtml = (sec.bullets && sec.bullets.length)
+        ? `<ul class="notes-bullet-list">${sec.bullets.map((b) => `<li>${Engine.escapeHtml(b)}</li>`).join("")}</ul>`
+        : "";
+      const tHtml = sec.table
+        ? `<div class="notes-table-wrap">
+            <table class="notes-table">
+              <thead><tr>${sec.table.headers.map((h) => `<th>${Engine.escapeHtml(h)}</th>`).join("")}</tr></thead>
+              <tbody>${sec.table.rows.map((row) => `<tr>${row.map((cell) => `<td>${Engine.escapeHtml(cell)}</td>`).join("")}</tr>`).join("")}</tbody>
+            </table>
+          </div>`
+        : "";
+      const cHtml = sec.callout ? `<div class="notes-callout">💡 ${Engine.escapeHtml(sec.callout)}</div>` : "";
+      return `
+        <div class="notes-section-block">
+          <h4 class="notes-section-heading">${Engine.escapeHtml(sec.heading)}</h4>
+          ${pHtml}${bHtml}${tHtml}${cHtml}
+        </div>
+      `;
+    }).join("");
 
     const tablesHtml = (notes.tables || []).map((tbl) => `
       <div class="notes-table-wrap">
@@ -389,7 +451,7 @@
       `
       : "";
 
-    return tabsHtml + summaryHtml + tablesHtml + alertsHtml;
+    return tabsHtml + summaryHtml + sectionsHtml + tablesHtml + alertsHtml;
   }
 
   function openTopicNotesModal(topicIdOpt, preserveCallback) {
@@ -1884,6 +1946,54 @@
       Engine.playTone("click", appState.soundEnabled);
       openSpecialModule();
     });
+    const btnGoExam = document.getElementById("btnGoExamBattery");
+    if (btnGoExam) {
+      btnGoExam.addEventListener("click", () => {
+        Engine.playTone("click", appState.soundEnabled);
+        openExamBatteryScreen();
+      });
+    }
+    const btnHomeFullNotes = document.getElementById("btnHomeFullNotes");
+    if (btnHomeFullNotes) {
+      btnHomeFullNotes.addEventListener("click", () => openTopicNotesModal());
+    }
+    const btnBackFromExam = document.getElementById("btnBackHomeFromExam");
+    if (btnBackFromExam) {
+      btnBackFromExam.addEventListener("click", () => {
+        setTopProgress(false);
+        renderHomeForDataset();
+        showScreen("screen-home");
+      });
+    }
+    const btnExamNotes = document.getElementById("btnExamTopicNotes");
+    if (btnExamNotes) {
+      btnExamNotes.addEventListener("click", () => openTopicNotesModal());
+    }
+    const btnPrintExam = document.getElementById("btnPrintExamBattery");
+    if (btnPrintExam) {
+      btnPrintExam.addEventListener("click", () => window.print());
+    }
+    const examSearchEl = document.getElementById("examBatterySearch");
+    if (examSearchEl) {
+      examSearchEl.addEventListener("input", (e) => {
+        appState.examSearchQuery = e.target.value || "";
+        renderExamBatteryContent();
+      });
+    }
+    const examPendingEl = document.getElementById("examBatteryOnlyPending");
+    if (examPendingEl) {
+      examPendingEl.addEventListener("change", (e) => {
+        appState.examOnlyPending = Boolean(e.target.checked);
+        renderExamBatteryContent();
+      });
+    }
+    const btnToggleAllSols = document.getElementById("btnExamToggleAllSols");
+    if (btnToggleAllSols) {
+      btnToggleAllSols.addEventListener("click", () => {
+        appState.examShowAllSols = !appState.examShowAllSols;
+        renderExamBatteryContent();
+      });
+    }
     document.getElementById("btnStartInfinite").addEventListener("click", () => {
       Engine.playTone("click", appState.soundEnabled);
       startInfiniteSession();
@@ -1945,6 +2055,7 @@
       appState.streak = 0;
       appState.bestStreak = 0;
       appState.completedTopicsByKey = {};
+      appState.completedExamItems = {};
       appState.vocabRoundsWon = 0;
       appState.seenHashes.clear();
       saveProgress();
@@ -1974,6 +2085,254 @@
         }
       }
     });
+  }
+
+  /* ==========================================================================
+     PANTALLA DE MODELO DE EXAMEN Y BATERÍA OFICIAL (3.º ESO, 4.º ESO, 1.º BACH)
+     ========================================================================== */
+  function normalizeExamInput(str) {
+    return String(str || "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[−–—]/g, "-")
+      .replace(/[’‘`]/g, "'")
+      .replace(/[·×]/g, "*")
+      .replace(/\s+/g, " ")
+      .replace(/\s*([=+\-*/(),.;:?!])\s*/g, "$1")
+      .replace(/\.$/, "")
+      .trim();
+  }
+
+  function isExamAnswerCorrect(userRaw, checkVal, fullSol, subject) {
+    if (Engine.isEquivalentAnswer && Engine.isEquivalentAnswer(userRaw, checkVal, subject)) {
+      return true;
+    }
+    const u = normalizeExamInput(userRaw);
+    if (!u) return false;
+    const candidates = new Set();
+    [checkVal, fullSol].forEach((src) => {
+      if (!src) return;
+      candidates.add(normalizeExamInput(src));
+      String(src)
+        .split(/\s*\/\s*|\s*\|\s*|\s+o\s+/i)
+        .forEach((p) => {
+          const clean = normalizeExamInput(p.replace(/\(.*?\)/g, ""));
+          if (clean) candidates.add(clean);
+        });
+    });
+    return candidates.has(u);
+  }
+
+  function awardExamXp(exId, block, xpAmount) {
+    const wasDone = Boolean(appState.completedExamItems[exId]);
+    appState.completedExamItems[exId] = true;
+    if (!wasDone) {
+      appState.totalPoints += xpAmount;
+      appState.streak += 1;
+      if (appState.streak > appState.bestStreak) appState.bestStreak = appState.streak;
+      showXpToast(xpAmount);
+      Engine.playTone("correct", appState.soundEnabled);
+
+      const blockDone = (block.items || []).every((_, i) => Boolean(appState.completedExamItems[`${block.id}-${i}`]));
+      if (blockDone) {
+        appState.totalPoints += 200;
+        Engine.playTone("win", appState.soundEnabled);
+        Engine.launchConfetti(32);
+        setTimeout(() => showXpToast(200), 650);
+      }
+    }
+    saveProgress();
+    updateHUD();
+  }
+
+  function openExamBatteryScreen() {
+    appState.examActiveBlock = "all";
+    appState.examSearchQuery = "";
+    appState.examOnlyPending = false;
+    appState.examShowAllSols = false;
+    const sEl = document.getElementById("examBatterySearch");
+    if (sEl) sEl.value = "";
+    const pEl = document.getElementById("examBatteryOnlyPending");
+    if (pEl) pEl.checked = false;
+
+    renderExamBatteryContent();
+    showScreen("screen-exam-battery");
+  }
+
+  function renderExamBatteryContent() {
+    const ds = getActiveDataset();
+    const blocks = Array.isArray(ds.examBlocks) ? ds.examBlocks : [];
+    const totalEx = blocks.reduce((acc, b) => acc + (b.items ? b.items.length : 0), 0);
+    let doneEx = 0;
+    blocks.forEach((b) => {
+      (b.items || []).forEach((_, i) => {
+        if (appState.completedExamItems[`${b.id}-${i}`]) doneEx++;
+      });
+    });
+
+    document.getElementById("examBatteryTitle").textContent =
+      `Modelo de Examen — ${ds.meta.subjectLabel} (${ds.meta.courseLabel})`;
+    document.getElementById("examBatterySub").textContent =
+      `${blocks.length} bloques de 10 actividades (${totalEx} ejercicios) · ${ds.meta.normativa || "Currículo LOMLOE Andalucía"}`;
+    document.getElementById("examSheetBannerTitle").textContent =
+      `Modelo de Examen y Batería de Actividades · ${ds.meta.subjectLabel} (${ds.meta.courseLabel})`;
+    document.getElementById("examSheetBannerProgress").textContent = `${doneEx} / ${totalEx} completados`;
+    document.getElementById("examSheetBannerCourse").textContent = ds.meta.courseLabel;
+    setTopProgress(true, doneEx, totalEx);
+
+    const pillsWrap = document.getElementById("examBatteryBlockPills");
+    pillsWrap.innerHTML =
+      `<button type="button" class="exam-pill-btn ${appState.examActiveBlock === "all" ? "active" : ""}" data-exam-block="all">Todos (${totalEx})</button>` +
+      blocks.map((b, idx) => `
+        <button type="button" class="exam-pill-btn ${appState.examActiveBlock === b.id ? "active" : ""}" data-exam-block="${Engine.escapeHtml(b.id)}">
+          B${idx + 1}: ${Engine.escapeHtml(b.title.replace(/^Bloque \d+\.\s*|^Block \d+\.\s*/i, "").slice(0, 26))}
+        </button>
+      `).join("");
+
+    pillsWrap.querySelectorAll("[data-exam-block]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        Engine.playTone("click", appState.soundEnabled);
+        appState.examActiveBlock = btn.dataset.examBlock;
+        renderExamBatteryContent();
+      });
+    });
+
+    const toggleAllBtn = document.getElementById("btnExamToggleAllSols");
+    if (toggleAllBtn) {
+      toggleAllBtn.textContent = appState.examShowAllSols
+        ? "🙈 Ocultar todas las soluciones"
+        : "👁️ Mostrar todas las soluciones";
+    }
+
+    const qFilter = appState.examSearchQuery.trim().toLowerCase();
+    const isEnglish = ds.meta.subject === "ingles";
+    const container = document.getElementById("examBatteryContainer");
+    container.innerHTML = "";
+
+    let renderedCount = 0;
+    blocks
+      .filter((b) => appState.examActiveBlock === "all" || b.id === appState.examActiveBlock)
+      .forEach((block) => {
+        const matched = (block.items || [])
+          .map((item, idx) => ({ item, idx, exId: `${block.id}-${idx}` }))
+          .filter(({ item, exId }) => {
+            if (appState.examOnlyPending && appState.completedExamItems[exId]) return false;
+            if (!qFilter) return true;
+            return `${item.q} ${item.sol} ${item.exp || ""}`.toLowerCase().includes(qFilter);
+          });
+
+        if (!matched.length) return;
+        renderedCount += matched.length;
+
+        const blockDoneCount = (block.items || []).filter((_, i) => appState.completedExamItems[`${block.id}-${i}`]).length;
+        const sec = document.createElement("section");
+        sec.className = "exam-block-card";
+        sec.innerHTML = `
+          <div class="exam-block-header">
+            <div>
+              <h3>${Engine.escapeHtml(block.title)}</h3>
+              <p>${Engine.escapeHtml(block.instructions || "")}</p>
+            </div>
+            <span class="topic-badge ${blockDoneCount === block.items.length ? "done" : ""}">${blockDoneCount} / ${block.items.length} hechos</span>
+          </div>
+          <div class="exam-items-list"></div>
+        `;
+
+        const listEl = sec.querySelector(".exam-items-list");
+        matched.forEach(({ item, idx, exId }) => {
+          const isDone = Boolean(appState.completedExamItems[exId]);
+          const card = document.createElement("div");
+          card.className = "exam-item-card" + (isDone ? " is-done" : "");
+          card.innerHTML = `
+            <div class="exam-item-top">
+              <span class="exam-item-num">${idx + 1}</span>
+              <p class="exam-item-q">${Engine.escapeHtml(item.q)}</p>
+            </div>
+            <div class="exam-item-actions no-print">
+              ${item.check ? `
+                <form class="exam-check-form">
+                  <input type="text" class="exam-check-input" placeholder="Escribe tu respuesta…" aria-label="Respuesta ejercicio ${idx + 1}" />
+                  <button type="submit" class="btn-3d btn-green" style="padding:6px 12px; font-size:0.82rem;">Comprobar</button>
+                  <span class="exam-check-fb" style="display:none;"></span>
+                </form>
+              ` : ""}
+              ${isEnglish ? `<button type="button" class="hud-btn exam-speak-btn" title="Escuchar en inglés (en-GB)">🔊</button>` : ""}
+              <button type="button" class="hud-btn exam-sol-btn">${appState.examShowAllSols ? "🙈 Ocultar solución" : "👁️ Ver solución"}</button>
+              <label class="exam-done-label">
+                <input type="checkbox" class="exam-done-cb" ${isDone ? "checked" : ""} />
+                <span>Hecho</span>
+              </label>
+            </div>
+            <div class="exam-sol-box ${appState.examShowAllSols ? "" : "hidden"}">
+              <div class="exam-sol-ans">✅ Solución: ${Engine.escapeHtml(item.sol)}</div>
+              ${item.exp ? `<div class="exam-sol-exp">💡 <strong>Paso a paso:</strong> ${Engine.escapeHtml(item.exp)}</div>` : ""}
+            </div>
+          `;
+
+          const solBtn = card.querySelector(".exam-sol-btn");
+          const solBox = card.querySelector(".exam-sol-box");
+          solBtn.addEventListener("click", () => {
+            const hidden = solBox.classList.toggle("hidden");
+            solBtn.textContent = hidden ? "👁️ Ver solución" : "🙈 Ocultar solución";
+          });
+
+          const speakBtn = card.querySelector(".exam-speak-btn");
+          if (speakBtn) {
+            speakBtn.addEventListener("click", () => {
+              const clean = String(item.q).replace(/_{2,}/g, " blank ").replace(/→.*$/, "").trim();
+              Engine.speakText(clean, "en-GB", 0.94);
+            });
+          }
+
+          const doneCb = card.querySelector(".exam-done-cb");
+          doneCb.addEventListener("change", () => {
+            if (doneCb.checked) {
+              awardExamXp(exId, block, 25);
+              card.classList.add("is-done");
+            } else {
+              delete appState.completedExamItems[exId];
+              saveProgress();
+              card.classList.remove("is-done");
+              updateHUD();
+            }
+            renderExamBatteryContent();
+          });
+
+          const checkForm = card.querySelector(".exam-check-form");
+          if (checkForm) {
+            checkForm.addEventListener("submit", (e) => {
+              e.preventDefault();
+              const inp = checkForm.querySelector(".exam-check-input");
+              const fb = checkForm.querySelector(".exam-check-fb");
+              const ok = isExamAnswerCorrect(inp.value, item.check, item.sol, ds.meta.subject);
+              fb.style.display = "inline-block";
+              if (ok) {
+                fb.className = "exam-check-fb ok";
+                fb.textContent = "✓ ¡Correcto! +50 XP";
+                awardExamXp(exId, block, 50);
+                card.classList.add("is-done");
+                doneCb.checked = true;
+              } else {
+                fb.className = "exam-check-fb ko";
+                fb.textContent = "✗ Revisa o pulsa «Ver solución»";
+                appState.streak = 0;
+                Engine.playTone("wrong", appState.soundEnabled);
+                saveProgress();
+                updateHUD();
+              }
+            });
+          }
+
+          listEl.appendChild(card);
+        });
+
+        container.appendChild(sec);
+      });
+
+    if (!renderedCount) {
+      container.innerHTML = `<div class="quiz-card" style="text-align:center; color:var(--text-muted);">No hay ejercicios que coincidan con el filtro actual. Prueba a limpiar el buscador o desactivar «Solo pendientes».</div>`;
+    }
   }
 
   function init() {

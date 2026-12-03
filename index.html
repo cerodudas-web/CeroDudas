@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CeroDudas · Apuntes y Ejercicios Interactivos de 1.º y 2.º ESO</title>
-  <meta name="description" content="CeroDudas: apuntes claros y ejercicios interactivos de 1.º y 2.º de la ESO (Inglés, Lengua Castellana y Matemáticas) con 16 minijuegos dinámicos y sistema anti-repetición." />
+  <title>CeroDudas · Apuntes y Ejercicios Interactivos de 1.º ESO a 1.º de Bachillerato</title>
+  <meta name="description" content="CeroDudas: apuntes claros y ejercicios interactivos de 1.º, 2.º, 3.º y 4.º de ESO y 1.º de Bachillerato (Inglés, Lengua Castellana y Matemáticas) con 16 minijuegos dinámicos, modelos de examen LOMLOE Andalucía y sistema anti-repetición." />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
@@ -55,6 +55,9 @@
           <div class="selector-pills">
             <button type="button" class="selector-pill" data-course="1-eso">1.º ESO</button>
             <button type="button" class="selector-pill active-course" data-course="2-eso">2.º ESO</button>
+            <button type="button" class="selector-pill" data-course="3-eso">3.º ESO</button>
+            <button type="button" class="selector-pill" data-course="4-eso">4.º ESO</button>
+            <button type="button" class="selector-pill" data-course="1-bach">1.º Bachillerato</button>
           </div>
         </div>
 
@@ -119,6 +122,27 @@
           <button type="button" class="btn-3d btn-green" id="btnGoSpecial">Entrar al Módulo →</button>
         </article>
       </div>
+
+      <!-- Modelo de Examen y Batería Oficial (3.º ESO, 4.º ESO y 1.º Bachillerato) -->
+      <article class="mode-card exam-battery" id="homeExamBatteryCard" style="display:none;">
+        <div style="display:flex; align-items:flex-start; gap:16px; flex:1; min-width:260px;">
+          <div class="mode-icon">📝</div>
+          <div>
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:4px;">
+              <h2 class="mode-title" id="homeExamBatteryTitle" style="margin:0;">Modelo de Examen y Batería Oficial</h2>
+              <span class="topic-badge pdf" id="homeExamBatteryBadge">LOMLOE Andalucía</span>
+            </div>
+            <p class="mode-text" id="homeExamBatterySub">
+              Batería completa organizada en bloques de 10 actividades con autocorrección, soluciones paso a paso, XP y modo impresión.
+            </p>
+            <div class="mode-tags" id="homeExamBatteryTags" style="margin-top:8px;"></div>
+          </div>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+          <button type="button" class="btn-3d btn-outline" id="btnHomeFullNotes">📖 Ver Apuntes Completos</button>
+          <button type="button" class="btn-3d btn-purple" id="btnGoExamBattery">📝 Abrir Batería de Examen →</button>
+        </div>
+      </article>
 
       <!-- Modo Infinito -->
       <article class="mode-card infinite">
@@ -313,6 +337,53 @@
     </section>
 
     <!-- ====================================================================
+         PANTALLA EXAMEN: MODELO DE EXAMEN Y BATERÍA OFICIAL (BLOQUES DE 10)
+         ==================================================================== -->
+    <section class="screen" id="screen-exam-battery">
+      <div class="section-header no-print">
+        <div>
+          <h2 style="font-size:1.6rem; font-weight:900;" id="examBatteryTitle">Modelo de Examen y Batería de Actividades</h2>
+          <p style="color:var(--text-muted); font-size:0.93rem;" id="examBatterySub">
+            Batería completa en bloques de 10 ejercicios con autocorrección, pistas/soluciones paso a paso y XP.
+          </p>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+          <button type="button" class="hud-btn" id="btnExamTopicNotes">📖 Apuntes Completos</button>
+          <button type="button" class="hud-btn" id="btnPrintExamBattery">🖨️ Imprimir / PDF</button>
+          <button type="button" class="back-btn" id="btnBackHomeFromExam">← Volver al inicio</button>
+        </div>
+      </div>
+
+      <div class="exam-sheet-banner">
+        <div class="exam-sheet-banner-top">
+          <strong id="examSheetBannerTitle">Modelo de Examen Oficial</strong>
+          <span class="topic-badge pdf" id="examSheetBannerProgress">0 / 60 completados</span>
+        </div>
+        <div class="exam-sheet-student-row">
+          <span>Nombre y apellidos: ______________________________</span>
+          <span>Curso: <strong id="examSheetBannerCourse">3.º ESO</strong></span>
+          <span>Calificación: _____ / 10</span>
+        </div>
+      </div>
+
+      <div class="setup-box no-print" id="examBatteryControls">
+        <div class="exam-block-pills" id="examBatteryBlockPills"></div>
+        <div class="exam-tools-row">
+          <input type="search" class="text-answer-input exam-search-input" id="examBatterySearch" placeholder="🔍 Filtrar ejercicios (ej. Ruffini, pasiva, Pitágoras, subordinada...)" autocomplete="off" />
+          <label class="exam-pending-toggle">
+            <input type="checkbox" id="examBatteryOnlyPending" />
+            <span>Solo pendientes</span>
+          </label>
+          <button type="button" class="btn-3d btn-blue" id="btnExamToggleAllSols" style="padding:9px 14px; font-size:0.86rem;">
+            👁️ Mostrar todas las soluciones
+          </button>
+        </div>
+      </div>
+
+      <div id="examBatteryContainer"></div>
+    </section>
+
+    <!-- ====================================================================
          PANTALLA 7: RESULTADOS DE RONDA
          ==================================================================== -->
     <section class="screen" id="screen-results">
@@ -375,6 +446,16 @@
   <script src="data/2-eso/lengua.js"></script>
   <script src="data/1-eso/matematicas.js"></script>
   <script src="data/2-eso/matematicas.js"></script>
+  <script src="data/3-eso/matematicas.js"></script>
+  <script src="data/3-eso/lengua.js"></script>
+  <script src="data/3-eso/ingles.js"></script>
+  <script src="data/4-eso/matematicas.js"></script>
+  <script src="data/4-eso/lengua.js"></script>
+  <script src="data/4-eso/ingles.js"></script>
+  <script src="data/1-bach/matematicas.js"></script>
+  <script src="data/1-bach/lengua.js"></script>
+  <script src="data/1-bach/ingles.js"></script>
+  <script src="data/superior-bridge.js"></script>
   <script src="data/irregular-verbs.js"></script>
 
   <!-- MOTOR COMÚN DE 16 MECÁNICAS Y CONTROLADOR SPA -->
