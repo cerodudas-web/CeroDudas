@@ -1493,32 +1493,68 @@
       return generateEnglishDynamicFrame(dataset, topicIdOpt);
     };
 
+    const activeTopicObj = topicIdOpt
+      ? dataset.grammarTopics.find((t) => t.id === topicIdOpt) || null
+      : null;
+
+    const isSuperiorCuratedTopic = Boolean(
+      dataset.meta &&
+      dataset.meta.isSuperior &&
+      activeTopicObj &&
+      Array.isArray(activeTopicObj.questions) &&
+      activeTopicObj.questions.length > 0
+    );
+
+    const fillSentenceSlots = (sentenceStr, answerStr) => {
+      const s = String(sentenceStr || "");
+      const a = String(answerStr || "").trim();
+      const blankCount = (s.match(/___/g) || []).length;
+      if (blankCount >= 2 && a.includes("...")) {
+        const parts = a.split(/\s*\.\.\.\s*/);
+        let idx = 0;
+        return s.replace(/___/g, () => (parts[idx++] || parts[0] || a)).replace(/\s+([.,?!])/g, "$1").trim();
+      }
+      return s.replace(/___/g, a).replace(/\s+([.,?!])/g, "$1").trim();
+    };
+
+    const pickSuperiorCuratedFrame = () => {
+      const f = generateCuratedFrame(dataset, topicIdOpt);
+      const wrongOpt = (f.options || []).find((o) => o && o !== f.answer) || "";
+      const fullSentence = fillSentenceSlots(f.sentence, f.answer);
+      const wrongSentence = wrongOpt ? fillSentenceSlots(f.sentence, wrongOpt) : "";
+      return Object.assign({}, f, { fullSentence, wrongSentence, wrongOpt });
+    };
+
     const getFrame = () => {
-      if (Math.random() < 0.45) return generateCuratedFrame(dataset, topicIdOpt);
+      if (isSuperiorCuratedTopic || Math.random() < 0.45) return generateCuratedFrame(dataset, topicIdOpt);
       return getDynamicFrame();
     };
 
     // 1. GAP-FILL
     if (mechanicId === "gap-fill") {
-      if (banks.gapFillItems && banks.gapFillItems.length && Math.random() < 0.55) {
+      if (banks.gapFillItems && banks.gapFillItems.length && (isSuperiorCuratedTopic || Math.random() < 0.55)) {
         const filtered = topicIdOpt ? banks.gapFillItems.filter((g) => g.topicId === topicIdOpt) : [];
-        const pool = filtered.length ? filtered : banks.gapFillItems;
-        const g = pickRandom(pool);
-        return {
-          mechanicId,
-          topicId: g.topicId || topicIdOpt || dataset.grammarTopics[0].id,
-          hash: `${prefix}|gap|${g.sentence}|${g.answer}`,
-          sentence: g.sentence,
-          answer: g.answer,
-          accepts: g.accepts || [],
-          base: g.base || "escribe la forma correcta",
-          keyword: g.keyword || "Pista",
-          rule: g.rule
-        };
+        if (filtered.length || !isSuperiorCuratedTopic) {
+          const pool = filtered.length ? filtered : banks.gapFillItems;
+          const g = pickRandom(pool);
+          return {
+            mechanicId,
+            topicId: g.topicId || topicIdOpt || dataset.grammarTopics[0].id,
+            hash: `${prefix}|gap|${g.sentence}|${g.answer}`,
+            sentence: g.sentence,
+            answer: g.answer,
+            accepts: g.accepts || [],
+            base: g.base || "escribe la forma correcta",
+            keyword: g.keyword || "Pista",
+            rule: g.rule
+          };
+        }
       }
       // Generador procedural / dinámico (Matemáticas, Lengua o Inglés)
-      let f = getDynamicFrame();
-      for (let i = 0; i < 6 && f.answer.includes("/"); i++) f = getDynamicFrame();
+      let f = isSuperiorCuratedTopic ? generateCuratedFrame(dataset, topicIdOpt) : getDynamicFrame();
+      if (!isSuperiorCuratedTopic) {
+        for (let i = 0; i < 6 && f.answer.includes("/"); i++) f = getDynamicFrame();
+      }
       return {
         mechanicId,
         topicId: f.topicId,
@@ -1549,6 +1585,18 @@
 
     // 3. SENTENCE SCRAMBLE
     if (mechanicId === "sentence-scramble") {
+      if (isSuperiorCuratedTopic) {
+        const f = pickSuperiorCuratedFrame();
+        const cleanFull = f.fullSentence.replace(/\s+\./g, ".").trim();
+        return {
+          mechanicId,
+          topicId: f.topicId,
+          hash: `${prefix}|ss|sup|${cleanFull}`,
+          full: cleanFull,
+          words: cleanFull.split(/\s+/),
+          rule: f.rule
+        };
+      }
       if (banks.scrambleSentences && banks.scrambleSentences.length && (isLengua || Math.random() < 0.5)) {
         const sc = pickRandom(banks.scrambleSentences);
         return {
@@ -1575,6 +1623,26 @@
 
     // 4. SPOT THE MISTAKE
     if (mechanicId === "spot-mistake") {
+      if (isSuperiorCuratedTopic) {
+        const singleBlankQs = activeTopicObj.questions.filter((q) => (String(q.sentence || "").match(/___/g) || []).length === 1);
+        const q = pickRandom(singleBlankQs.length ? singleBlankQs : activeTopicObj.questions);
+        const ans = q.options[q.correct || 0];
+        const badOpt = (q.options || []).find((o) => o && o !== ans && !o.includes("...")) || "wrong";
+        const parts = String(q.sentence || "").split("___");
+        const before = (parts[0] || "").trim().split(/\s+/).filter(Boolean);
+        const after = (parts.slice(1).join(" ")).trim().split(/\s+/).filter(Boolean);
+        const tokens = before.concat([badOpt], after);
+        return {
+          mechanicId,
+          topicId: activeTopicObj.id,
+          hash: `${prefix}|sm|sup|${tokens.join(" ")}`,
+          tokens,
+          badIndex: before.length,
+          fix: ans,
+          accepts: q.accepts || [],
+          rule: q.explanation || q.ruleTitle || ""
+        };
+      }
       if (banks.curatedMistakes && banks.curatedMistakes.length && Math.random() < 0.62) {
         const filtered = topicIdOpt ? banks.curatedMistakes.filter((m) => m.topicId === topicIdOpt) : [];
         const pool = filtered.length ? filtered : banks.curatedMistakes;
@@ -1651,6 +1719,19 @@
 
     // 5. TRUE OR FALSE
     if (mechanicId === "true-false") {
+      if (isSuperiorCuratedTopic) {
+        const f = pickSuperiorCuratedFrame();
+        const showCorrect = Math.random() < 0.5 || !f.wrongSentence;
+        const shown = showCorrect ? f.fullSentence : f.wrongSentence;
+        return {
+          mechanicId,
+          topicId: f.topicId,
+          hash: `${prefix}|tf|sup|${shown}`,
+          sentence: shown,
+          isCorrect: showCorrect,
+          rule: showCorrect ? `¡Correcta! ${f.rule}` : `Tiene un error -> Forma correcta: «${f.fullSentence}». ${f.rule}`
+        };
+      }
       if (banks.trueFalseItems && banks.trueFalseItems.length && (isLengua || Math.random() < 0.5)) {
         const tf = pickRandom(banks.trueFalseItems);
         return {
@@ -1677,6 +1758,23 @@
 
     // 6. MATCH THE HALVES
     if (mechanicId === "match-halves") {
+      if (isSuperiorCuratedTopic) {
+        const halvesPool = (banks.halvesSets && banks.halvesSets[topicIdOpt])
+          ? banks.halvesSets[topicIdOpt]
+          : activeTopicObj.questions.map((q) => {
+              const ans = q.options[q.correct || 0];
+              const s = String(q.sentence || "");
+              const shortQ = s.length > 68 ? s.slice(0, 65) + "…" : s;
+              return { left: shortQ, right: ans };
+            });
+        const pairs = shuffleArray(halvesPool).slice(0, 4);
+        return {
+          mechanicId,
+          topicId: activeTopicObj.id,
+          hash: `${prefix}|mh|sup|${pairs.map((p) => p.left).sort().join("|")}`,
+          pairs
+        };
+      }
       const halvesObj = banks.halvesSets || {};
       let pool = halvesObj[topicIdOpt] || halvesObj.default;
       if (!pool) {
@@ -1694,6 +1792,19 @@
 
     // 7. VERB SPRINT
     if (mechanicId === "verb-sprint") {
+      if (isSuperiorCuratedTopic) {
+        const f = pickSuperiorCuratedFrame();
+        return {
+          mechanicId,
+          topicId: f.topicId,
+          hash: `${prefix}|vs|sup|${f.sentence}|${f.answer}`,
+          base: f.sentence,
+          promptLabel: `${activeTopicObj.title}${f.base ? " · Verbo: " + f.base : ""}`,
+          answer: f.answer,
+          accepts: f.accepts || [],
+          rule: f.rule
+        };
+      }
       if (dataset.meta.subject === "matematicas" && Math.random() < 0.5) {
         const f = generateMathDynamicFrame(dataset, topicIdOpt);
         const expr = f.sentence.replace(/^[^:]+:\s*/, "").replace(/\s*=\s*___.*$/, "").trim();
@@ -1746,6 +1857,30 @@
 
     // 8. TIME EXPRESSION / CONECTOR
     if (mechanicId === "time-expression") {
+      if (isSuperiorCuratedTopic) {
+        if (Array.isArray(activeTopicObj.timeExpressions) && activeTopicObj.timeExpressions.length) {
+          const te = pickRandom(activeTopicObj.timeExpressions);
+          return {
+            mechanicId,
+            topicId: activeTopicObj.id,
+            hash: `${prefix}|te|sup|${te.sentence}`,
+            sentence: te.sentence,
+            answer: te.correct,
+            options: shuffleArray([te.correct].concat(te.distractors)),
+            rule: te.rule
+          };
+        }
+        const f = pickSuperiorCuratedFrame();
+        return {
+          mechanicId,
+          topicId: f.topicId,
+          hash: `${prefix}|te|supq|${f.sentence}|${f.answer}`,
+          sentence: f.sentence,
+          answer: f.answer,
+          options: shuffleArray(Array.from(new Set(f.options))),
+          rule: f.rule
+        };
+      }
       if (isLengua && banks.timeExpressions && banks.timeExpressions.length) {
         const te = pickRandom(banks.timeExpressions);
         return {
@@ -1799,6 +1934,21 @@
 
     // 9. COMP & SUP BUILDER / TALLER DE FORMAS
     if (mechanicId === "comp-sup-builder") {
+      if (isSuperiorCuratedTopic) {
+        const f = pickSuperiorCuratedFrame();
+        return {
+          mechanicId,
+          topicId: f.topicId,
+          hash: `${prefix}|csb|sup|${f.sentence}|${f.answer}`,
+          kindLabel: activeTopicObj.title,
+          base: f.sentence,
+          targetType: `Escribe la forma correcta${f.base ? " (" + f.base + ")" : ""}`,
+          sentenceHint: f.keyword || "",
+          answer: f.answer,
+          accepts: f.accepts || [],
+          rule: f.rule
+        };
+      }
       if (isLengua && banks.builderItems && banks.builderItems.length) {
         const b = pickRandom(banks.builderItems);
         return {
@@ -1842,6 +1992,19 @@
 
     // 10. MODAL SCENARIOS / CASOS DE ORTOGRAFÍA
     if (mechanicId === "modal-scenarios") {
+      if (isSuperiorCuratedTopic) {
+        const f = pickSuperiorCuratedFrame();
+        return {
+          mechanicId,
+          topicId: f.topicId,
+          hash: `${prefix}|mod|sup|${f.sentence}|${f.answer}`,
+          situation: `Contexto de examen · ${activeTopicObj.title}`,
+          sentence: f.sentence,
+          answer: f.answer,
+          options: shuffleArray(Array.from(new Set(f.options))),
+          rule: f.rule
+        };
+      }
       const sc = pickRandom(banks.modalScenarios);
       const correctStr = sc.options[sc.correct];
       return {

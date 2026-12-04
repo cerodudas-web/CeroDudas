@@ -143,6 +143,30 @@
         banks.halvesSets.default = halves.slice(0, 12);
       }
     }
+
+    const customGaps = [];
+    (mod.notes || []).forEach((note) => {
+      if (Array.isArray(note.questions) && note.questions.length) {
+        note.questions.forEach((q) => {
+          const ans = Array.isArray(q.options) ? q.options[q.correct || 0] : q.base;
+          if (q.sentence && ans) {
+            customGaps.push({
+              topicId: note.id,
+              sentence: q.sentence,
+              answer: ans,
+              accepts: q.accepts || [],
+              base: q.base || ans,
+              keyword: q.keyword || note.title,
+              rule: q.explanation || q.ruleTitle || ""
+            });
+          }
+        });
+      }
+    });
+    if (customGaps.length) {
+      banks.gapFillItems = (Array.isArray(banks.gapFillItems) ? banks.gapFillItems : []).concat(customGaps);
+    }
+
     return banks;
   }
 
@@ -154,6 +178,18 @@
     const baseKey = `2-eso-${subject}`;
     const baseDs = window.AULA_DATA[baseKey] || window.AULA_DATA["2-eso-ingles"];
     const baseLabels = baseDs && baseDs.meta && baseDs.meta.labels ? cloneSafe(baseDs.meta.labels) : {};
+    if (subject === "ingles" && baseLabels.mechanics) {
+      baseLabels.mechanics["comp-sup-builder"] = {
+        label: "9. Grammar Builder",
+        icon: "📏",
+        desc: "Escribe la forma correcta"
+      };
+      baseLabels.mechanics["modal-scenarios"] = {
+        label: "10. Context Scenarios",
+        icon: "🚦",
+        desc: "Elige según el contexto"
+      };
+    }
 
     const totalEx = (mod.examBlocks || []).reduce((acc, b) => acc + (b.items ? b.items.length : 0), 0);
     const totalNotes = (mod.notes || []).length;
@@ -194,7 +230,10 @@
         tables: [],
         examAlerts: note.alerts || []
       },
-      questions: buildTopicQuestions(mod, idx)
+      questions: Array.isArray(note.questions) && note.questions.length
+        ? note.questions
+        : buildTopicQuestions(mod, idx),
+      timeExpressions: Array.isArray(note.timeExpressions) ? note.timeExpressions : []
     }));
 
     const vocabCats = extractVocabPairs(mod);
